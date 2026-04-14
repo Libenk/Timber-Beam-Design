@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Timber Beam Design</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="page-header">
+      <h1>Timber Beam Design</h1>
+    </header>
+
+    <main class="layout">
+      <section class="left-column">
+        <section class="panel panel-input">
+          <div class="panel-title">Input Data</div>
+
+          <form id="beamForm" novalidate>
+            <div class="input-grid">
+              <div class="form-group compact">
+                <label for="supplier">
+                  Supplier
+                  <span class="status-dot" aria-hidden="true"></span>
+                </label>
+                <select id="supplier">
+                  <option value="manual" selected>Manual Input</option>
+                </select>
+              </div>
+
+              <div class="form-group compact">
+                <label for="span">Span, L (m)</label>
+                <input type="number" id="span" min="0.1" step="0.01" value="4.0" required />
+              </div>
+
+              <div class="form-group compact">
+                <label for="grade">
+                  Grade
+                  <span class="status-dot" aria-hidden="true"></span>
+                </label>
+                <select id="grade" required>
+                  <option value="GL24c" selected>GL24c (EU)</option>
+                  <option value="GL24h">GL24h (EU)</option>
+                  <option value="GL28c">GL28c (EU)</option>
+                  <option value="GL28h">GL28h (EU)</option>
+                  <option value="GL30c">GL30c (EU)</option>
+                  <option value="GL30h">GL30h (EU)</option>
+                  <option value="GL32c">GL32c (EU)</option>
+                  <option value="GL32h">GL32h (EU)</option>
+                </select>
+              </div>
+
+              <div class="form-group compact">
+                <label for="load">Factored Design Load (kN/m)</label>
+                <input type="number" id="load" min="0.01" step="0.01" value="4.0" required />
+              </div>
+
+              <div class="small-two">
+                <div class="form-group compact">
+                  <label for="width">
+                    b (mm)
+                    <span class="status-dot" aria-hidden="true"></span>
+                  </label>
+                  <input type="number" id="width" min="10" step="1" value="200" required />
+                </div>
+
+                <div class="form-group compact">
+                  <label for="depth">
+                    d (mm)
+                    <span class="status-dot" aria-hidden="true"></span>
+                  </label>
+                  <input type="number" id="depth" min="10" step="1" value="400" required />
+                </div>
+              </div>
+
+              <div class="form-group compact full-span">
+                <label for="deflectionLimit">Deflection Limit</label>
+                <select id="deflectionLimit">
+                  <option value="240">L/240</option>
+                  <option value="300" selected>L/300</option>
+                  <option value="360">L/360</option>
+                  <option value="480">L/480</option>
+                </select>
+              </div>
+            </div>
+          </form>
+
+          <div id="errorBox" class="error-box hidden" role="alert"></div>
+        </section>
+
+        <section class="panel panel-section">
+          <div class="panel-title">Section View</div>
+
+          <div class="section-card">
+            <canvas
+              id="beamCanvas"
+              width="980"
+              height="300"
+              aria-label="Timber beam section visualization"
+            ></canvas>
+          </div>
+        </section>
+      </section>
+
+      <section class="right-column">
+        <section class="panel panel-output">
+          <div class="panel-title">Output</div>
+
+          <div class="tabs" role="tablist" aria-label="Output tabs">
+            <button type="button" class="tab-button active" data-tab="summary" role="tab" aria-selected="true">
+              Output Summary
+            </button>
+            <button type="button" class="tab-button" data-tab="properties" role="tab" aria-selected="false">
+              Properties
+            </button>
+            <button type="button" class="tab-button" data-tab="analysis" role="tab" aria-selected="false">
+              Analysis
+            </button>
+            <button type="button" class="tab-button" data-tab="deflection" role="tab" aria-selected="false">
+              Deflection
+            </button>
+            <button type="button" class="tab-button" data-tab="design" role="tab" aria-selected="false">
+              Design
+            </button>
+          </div>
+
+          <div class="tab-panels">
+            <section class="tab-panel active" id="tab-summary" role="tabpanel">
+              <div class="summary-cards">
+                <article class="status-card">
+                  <div class="status-card-title">Bending</div>
+                  <div class="status-icon-wrap">
+                    <div class="status-icon" id="summaryBendingIcon">✓</div>
+                  </div>
+                  <div class="status-text" id="summaryBendingStatus">OK</div>
+                  <div class="status-ratio" id="summaryBendingRatio">-</div>
+                </article>
+
+                <article class="status-card">
+                  <div class="status-card-title">Shear</div>
+                  <div class="status-icon-wrap">
+                    <div class="status-icon" id="summaryShearIcon">✓</div>
+                  </div>
+                  <div class="status-text" id="summaryShearStatus">OK</div>
+                  <div class="status-ratio" id="summaryShearRatio">-</div>
+                </article>
+
+                <article class="status-card">
+                  <div class="status-card-title">Deflection</div>
+                  <div class="status-icon-wrap">
+                    <div class="status-icon" id="summaryDeflectionIcon">✓</div>
+                  </div>
+                  <div class="status-text" id="summaryDeflectionStatus">OK</div>
+                  <div class="status-ratio" id="summaryDeflectionRatio">-</div>
+                </article>
+              </div>
+
+              <div class="overall-banner neutral" id="overallSummaryBanner">
+                Overall result: waiting for calculation
+              </div>
+            </section>
+
+            <section class="tab-panel" id="tab-properties" role="tabpanel">
+              <div class="result-grid-single">
+                <div class="result-row">
+                  <span class="result-label">Selected Grade</span>
+                  <span class="result-value" id="propGrade">-</span>
+                </div>
+                <div class="result-row">
+                  <span class="result-label">Beam Width, b</span>
+                  <span class="result-value" id="propWidth">-</span>
+                </div>
+                <div class="result-row">
+                  <span class="result-label">Beam Depth, d</span>
+                  <span class="result-value" id="propDepth">-</span>
+                </div>
+                <div class="result-row">
+                  <span class="result-label">Area, A</span>
+                  <span class="result-value" id="propArea">-</span>
+                </div>
+                <div class="result-row">
+                  <span class="result-label">Section Modulus, Z</span>
+                  <span class="result-value" id="propZ">-</span>
+                </div>
+                <div class="result-row">
+                  <span class="result-label">Second Moment, I</span>
+                  <span class="result-value" id="propI">-</span>
+                </div>
+                <div class="result-row">
+                  <span class="result-label">Bending Strength, f<sub>b</sub></span>
+                  <span class="result-value" id="propFb">-</span>
+                </div>
+                <div class="result-row">
+                  <span class="result-label">Shear Strength, f<sub>v</sub></span>
+                  <span class="result-value" id="propFv">-</span>
+                </div>
+                <div class="result-row">
+                  <span class="result-label">Elastic Modulus, E</span>
+                  <span class="result-value" id="propE">-</span>
+                </div>
+              </div>
+            </section>
+
+            <section class="tab-panel" id="tab-analysis" role="tabpanel">
+              <div class="analysis-top-grid">
+                <div class="result-grid-single compact-table">
+                  <div class="result-row">
+                    <span class="result-label">Span, L</span>
+                    <span class="result-value" id="analysisSpan">-</span>
+                  </div>
+                  <div class="result-row">
+                    <span class="result-label">Factored Design Load, w</span>
+                    <span class="result-value" id="analysisLoad">-</span>
+                  </div>
+                  <div class="result-row highlight-row">
+                    <span class="result-label">Maximum Shear, V<sub>max</sub></span>
+                    <span class="result-value" id="analysisShear">-</span>
+                  </div>
+                  <div class="result-row highlight-row">
+                    <span class="result-label">Maximum Bending Moment, M<sub>max</sub></span>
+                    <span class="result-value" id="analysisMoment">-</span>
+                  </div>
+                  <div class="result-row">
+                    <span class="result-label">Bending Stress, σ<sub>m,d</sub></span>
+                    <span class="result-value" id="analysisBendingStress">-</span>
+                  </div>
+                  <div class="result-row">
+                    <span class="result-label">Shear Stress, τ<sub>d</sub></span>
+                    <span class="result-value" id="analysisShearStress">-</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="diagram-grid">
+                <section class="diagram-card">
+                  <div class="diagram-title">Shear Force Diagram</div>
+                  <canvas id="shearDiagramCanvas" width="760" height="210"></canvas>
+                </section>
+
+                <section class="diagram-card">
+                  <div class="diagram-title">Bending Moment Diagram</div>
+                  <canvas id="momentDiagramCanvas" width="760" height="210"></canvas>
+                </section>
+              </div>
+            </section>
+
+            <section class="tab-panel" id="tab-deflection" role="tabpanel">
+              <div class="result-grid-single">
+                <div class="result-row">
+                  <span class="result-label">Deflection Limit</span>
+                  <span class="result-value" id="deflectionLimitResult">-</span>
+                </div>
+                <div class="result-row">
+                  <span class="result-label">Calculated Deflection</span>
+                  <span class="result-value" id="deflectionResult">-</span>
+                </div>
+                <div class="result-row">
+                  <span class="result-label">Allowable Deflection</span>
+                  <span class="result-value" id="allowableDeflectionResult">-</span>
+                </div>
+                <div class="result-row">
+                  <span class="result-label">Utilization</span>
+                  <span class="result-value" id="deflectionUtilization">-</span>
+                </div>
+              </div>
+            </section>
+
+            <section class="tab-panel" id="tab-design" role="tabpanel">
+              <section class="design-detail-block first-design-block">
+                <div class="design-heading">Bending Design</div>
+
+                <div class="equation-box right-equation-box">
+                  <div class="equation-main">σ<sub>m,d</sub> ≤ f<sub>m,d</sub></div>
+                  <div class="equation-sub">
+                    f<sub>m,d</sub> = k<sub>mod</sub> · k<sub>sys</sub> · k<sub>h</sub> ·
+                    ( f<sub>m,k</sub> / γ<sub>m</sub> )
+                  </div>
+                </div>
+
+                <div class="mini-parameter-grid">
+                  <div class="mini-param">
+                    <div class="mini-param-label">k<sub>sys</sub></div>
+                    <div class="mini-param-value" id="bendKsys">-</div>
+                  </div>
+                  <div class="mini-param">
+                    <div class="mini-param-label">γ<sub>m</sub></div>
+                    <div class="mini-param-value" id="bendGammaM">-</div>
+                  </div>
+                  <div class="mini-param">
+                    <div class="mini-param-label">k<sub>h</sub></div>
+                    <div class="mini-param-value" id="bendKh">-</div>
+                  </div>
+                </div>
+
+                <div class="condensed-kv-grid">
+                  <div class="kv-row">
+                    <div class="kv-key">W<sub>eff, x-x</sub></div>
+                    <div class="kv-val" id="bendW">-</div>
+                    <div class="kv-unit">mm³</div>
+                  </div>
+                  <div class="kv-row">
+                    <div class="kv-key">f<sub>m,k</sub></div>
+                    <div class="kv-val" id="bendFmk">-</div>
+                    <div class="kv-unit">N/mm²</div>
+                  </div>
+                </div>
+
+                <div class="condensed-table condensed-table-fit">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Load</th>
+                        <th>k<sub>mod</sub></th>
+                        <th>f<sub>m,d</sub></th>
+                        <th>M<sub>+</sub></th>
+                        <th>σ<sub>m,d</sub><sup>+</sup></th>
+                        <th>Util<sup>+</sup></th>
+                        <th>M<sub>-</sub></th>
+                        <th>σ<sub>m,d</sub><sup>-</sup></th>
+                        <th>Util<sup>-</sup></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>1.35gk</td>
+                        <td id="bendKmod">-</td>
+                        <td id="bendFmd">-</td>
+                        <td id="bendMpos">-</td>
+                        <td id="bendSigmaPos">-</td>
+                        <td id="bendUtilPos">-</td>
+                        <td id="bendMneg">-</td>
+                        <td id="bendSigmaNeg">-</td>
+                        <td id="bendUtilNeg">-</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              <section class="design-detail-block">
+                <div class="design-heading">Shear Design</div>
+
+                <div class="equation-box right-equation-box">
+                  <div class="equation-main">τ<sub>d</sub> ≤ f<sub>v,d</sub></div>
+                  <div class="equation-sub">
+                    f<sub>v,d</sub> = k<sub>mod</sub> · k<sub>sys</sub> · k<sub>v</sub> ·
+                    ( f<sub>v,k</sub> / γ<sub>m</sub> )
+                  </div>
+                  <div class="equation-sub">
+                    τ<sub>d</sub> = 1.5V / ( k<sub>cr</sub> · b · h )
+                  </div>
+                </div>
+
+                <div class="mini-parameter-grid">
+                  <div class="mini-param">
+                    <div class="mini-param-label">k<sub>sys</sub></div>
+                    <div class="mini-param-value" id="shearKsys">-</div>
+                  </div>
+                  <div class="mini-param">
+                    <div class="mini-param-label">k<sub>cr</sub></div>
+                    <div class="mini-param-value" id="shearKcr">-</div>
+                  </div>
+                  <div class="mini-param">
+                    <div class="mini-param-label">γ<sub>m</sub></div>
+                    <div class="mini-param-value" id="shearGammaM">-</div>
+                  </div>
+                </div>
+
+                <div class="condensed-kv-grid">
+                  <div class="kv-row">
+                    <div class="kv-key">f<sub>v,k</sub></div>
+                    <div class="kv-val" id="shearFvk">-</div>
+                    <div class="kv-unit">N/mm²</div>
+                  </div>
+                </div>
+
+                <div class="condensed-table condensed-table-fit">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Load</th>
+                        <th>k<sub>mod</sub></th>
+                        <th>f<sub>v,d</sub></th>
+                        <th>V<sub>+</sub></th>
+                        <th>τ<sub>d</sub><sup>+</sup></th>
+                        <th>Util<sup>+</sup></th>
+                        <th>V<sub>-</sub></th>
+                        <th>τ<sub>d</sub><sup>-</sup></th>
+                        <th>Util<sup>-</sup></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>1.35gk</td>
+                        <td id="shearKmod">-</td>
+                        <td id="shearFvd">-</td>
+                        <td id="shearVpos">-</td>
+                        <td id="shearTauPos">-</td>
+                        <td id="shearUtilPos">-</td>
+                        <td id="shearVneg">-</td>
+                        <td id="shearTauNeg">-</td>
+                        <td id="shearUtilNeg">-</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </section>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
